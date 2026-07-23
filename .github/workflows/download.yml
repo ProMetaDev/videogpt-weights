@@ -7,44 +7,62 @@ jobs:
   download:
     runs-on: ubuntu-latest
     steps:
-      - name: Download VQ-VAE with curl (bypass confirm page)
+      - name: Download with gdown + fallbacks + strict size check
         run: |
-          ID=1uuB_8WzHP_bbBmfuaIV7PK_Itl3DyHY5
-          OUT=ucf101_stride4x4x4
-          curl -c /tmp/gc -L -s "https://drive.google.com/uc?export=download&id=${ID}" -o /tmp/inter.html
-          CODE=$(grep -oP 'confirm=([0-9A-Za-z_-]+)' /tmp/inter.html | head -1 | sed 's/confirm=//')
-          if [ -z "$CODE" ]; then CODE=$(grep -oP '"downloadUrl":"[^"]+' /tmp/inter.html | head -1 | sed 's/"downloadUrl":"//;s/\\u003d/=/g'); fi
-          echo "confirm code = $CODE"
-          if [ -n "$CODE" ]; then
-            curl -b /tmp/gc -L -s "https://drive.google.com/uc?export=download&confirm=${CODE}&id=${ID}" -o "$OUT"
-          else
-            curl -b /tmp/gc -L -s "https://drive.google.com/uc?export=download&confirm=t&id=${ID}" -o "$OUT"
-          fi
-          ls -lh "$OUT"
-          file "$OUT"
+          set +e
+          pip install -U -q gdown
 
-      - name: Download GPT with curl (bypass confirm page)
-        run: |
-          ID=1QkF_Sb2XVRgSbFT_SxQ6aZUeDFoliPQq
-          OUT=ucf101_uncond_gpt
-          curl -c /tmp/gc2 -L -s "https://drive.google.com/uc?export=download&id=${ID}" -o /tmp/inter2.html
-          CODE=$(grep -oP 'confirm=([0-9A-Za-z_-]+)' /tmp/inter2.html | head -1 | sed 's/confirm=//')
-          if [ -z "$CODE" ]; then CODE=$(grep -oP '"downloadUrl":"[^"]+' /tmp/inter2.html | head -1 | sed 's/"downloadUrl":"//;s/\\u003d/=/g'); fi
-          echo "confirm code = $CODE"
-          if [ -n "$CODE" ]; then
-            curl -b /tmp/gc2 -L -s "https://drive.google.com/uc?export=download&confirm=${CODE}&id=${ID}" -o "$OUT"
-          else
-            curl -b /tmp/gc2 -L -s "https://drive.google.com/uc?export=download&confirm=t&id=${ID}" -o "$OUT"
-          fi
-          ls -lh "$OUT"
-          file "$OUT"
+          dl() {
+            URL=$1; OUT=$2
+            ID=$(echo "$URL" | grep -oP 'id=\K[^&]+')
+            echo "================ $OUT (id=$ID) ================"
+            rm -f "$OUT"
 
-      - name: Verify sizes
-        run: |
-          ls -lh ucf101_stride4x4x4 ucf101_uncond_gpt
-          # VQ-VAE 应约 200MB，GPT 应约 300MB；如果只有几 KB 说明下到了错误页面
+            echo "--- try 1: gdown ---"
+            gdown --fuzzy "$URL" -O "$OUT" >/dev/null 2>&1
+            SZ=$(stat -c%s "$OUT" 2>/dev/null || echo 0)
+
+            if [ "$SZ" -lt 1000000 ]; then
+              echo "--- try 2: curl confirm=t ---"
+              curl -L -s -b /tmp/c_$OUT -c /tmp/c_$OUT -A "Mozilla/5.0 (Windows NT 10.0; Win64; x64)" \
+                "https://drive.google.com/uc?export=download&confirm=t&id=$ID" -o "$OUT"
+              SZ=$(stat -c%s "$OUT" 2>/dev/null || echo 0)
+            fi
+
+            if [ "$SZ" -lt 1000000 ]; then
+              echo "--- try 3: wget confirm=t ---"
+              wget --no-check-certificate -q \
+                "https://drive.google.com/uc?export=download&confirm=t&id=$ID" -O "$OUT"
+              SZ=$(stat -c%s "$OUT" 2>/dev/null || echo 0)
+            fi
+
+            echo "最终大小 = $SZ 字节"
+            ls -lh "$OUT" 2>/dev/null; file "$OUT" 2>/dev/null
+            if [ "$SZ" -lt 1000000 ]; then
+              echo "---- Google 实际返回的内容(前800字节) ----"
+              head -c 800 "$OUT"; echo
+              echo "❌ $OUT 不是真权重"
+              return 1
+            else
+              echo "✅ $OUT OK"
+              return 0
+            fi
+          }
+
+          FAIL=0
+          dl "https://drive.google.com/uc?id=1uuB_8WzHP_bbBmfuaIV7PK_Itl3DyHY5&export=download" ucf101_stride4x4x4 || FAIL=1
+          dl "https://drive.google.com/uc?id=1QkF_Sb2XVRgSbFT_SxQ6aZUeDFoliPQq&export=download" ucf101_uncond_gpt  || FAIL=1
+
+          echo "================ 汇总 ================"
+          ls -lh ucf101_* 2>/dev/null
+          if [ "$FAIL" -ne 0 ]; then
+            echo "❌ 有文件没下成真权重，任务标红，不上传假文件。"
+            exit 1
+          fi
+          echo "✅ 两个都是真权重"
 
       - name: Upload artifacts
+        if: success()
         uses: actions/upload-artifact@v4
         with:
           name: videogpt-weights
