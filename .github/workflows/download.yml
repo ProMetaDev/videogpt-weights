@@ -7,17 +7,42 @@ jobs:
   download:
     runs-on: ubuntu-latest
     steps:
-      - name: Install gdown
-        run: pip install -U gdown
+      - name: Download VQ-VAE with curl (bypass confirm page)
+        run: |
+          ID=1uuB_8WzHP_bbBmfuaIV7PK_Itl3DyHY5
+          OUT=ucf101_stride4x4x4
+          curl -c /tmp/gc -L -s "https://drive.google.com/uc?export=download&id=${ID}" -o /tmp/inter.html
+          CODE=$(grep -oP 'confirm=([0-9A-Za-z_-]+)' /tmp/inter.html | head -1 | sed 's/confirm=//')
+          if [ -z "$CODE" ]; then CODE=$(grep -oP '"downloadUrl":"[^"]+' /tmp/inter.html | head -1 | sed 's/"downloadUrl":"//;s/\\u003d/=/g'); fi
+          echo "confirm code = $CODE"
+          if [ -n "$CODE" ]; then
+            curl -b /tmp/gc -L -s "https://drive.google.com/uc?export=download&confirm=${CODE}&id=${ID}" -o "$OUT"
+          else
+            curl -b /tmp/gc -L -s "https://drive.google.com/uc?export=download&confirm=t&id=${ID}" -o "$OUT"
+          fi
+          ls -lh "$OUT"
+          file "$OUT"
 
-      - name: Download VQ-VAE (ucf101_stride4x4x4)
-        run: gdown "1uuB_8WzHP_bbBmfuaIV7PK_Itl3DyHY5" -O ucf101_stride4x4x4
+      - name: Download GPT with curl (bypass confirm page)
+        run: |
+          ID=1QkF_Sb2XVRgSbFT_SxQ6aZUeDFoliPQq
+          OUT=ucf101_uncond_gpt
+          curl -c /tmp/gc2 -L -s "https://drive.google.com/uc?export=download&id=${ID}" -o /tmp/inter2.html
+          CODE=$(grep -oP 'confirm=([0-9A-Za-z_-]+)' /tmp/inter2.html | head -1 | sed 's/confirm=//')
+          if [ -z "$CODE" ]; then CODE=$(grep -oP '"downloadUrl":"[^"]+' /tmp/inter2.html | head -1 | sed 's/"downloadUrl":"//;s/\\u003d/=/g'); fi
+          echo "confirm code = $CODE"
+          if [ -n "$CODE" ]; then
+            curl -b /tmp/gc2 -L -s "https://drive.google.com/uc?export=download&confirm=${CODE}&id=${ID}" -o "$OUT"
+          else
+            curl -b /tmp/gc2 -L -s "https://drive.google.com/uc?export=download&confirm=t&id=${ID}" -o "$OUT"
+          fi
+          ls -lh "$OUT"
+          file "$OUT"
 
-      - name: Download GPT (ucf101_uncond_gpt)
-        run: gdown "1QkF_Sb2XVRgSbFT_SxQ6aZUeDFoliPQq" -O ucf101_uncond_gpt
-
-      - name: Check file sizes
-        run: ls -lh ucf101_stride4x4x4 ucf101_uncond_gpt
+      - name: Verify sizes
+        run: |
+          ls -lh ucf101_stride4x4x4 ucf101_uncond_gpt
+          # VQ-VAE 应约 200MB，GPT 应约 300MB；如果只有几 KB 说明下到了错误页面
 
       - name: Upload artifacts
         uses: actions/upload-artifact@v4
