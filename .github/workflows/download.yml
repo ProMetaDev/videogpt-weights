@@ -1,0 +1,29 @@
+name: Download VideoGPT Weights
+
+on:
+  workflow_dispatch:
+
+jobs:
+  download:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Install gdown
+        run: pip install gdown
+
+      - name: Download VQ-VAE (ucf101_stride4x4x4)
+        run: gdown --id 1uuB_8WzHP_bbBmfuaIV7PK_Itl3DyHY5 -O ucf101_stride4x4x4
+
+      - name: Download GPT (ucf101_uncond_gpt)
+        run: gdown --id 1QkF_Sb2XVRgSbFT_SxQ6aZUeDFoliPQq -O ucf101_uncond_gpt
+
+      - name: Check file sizes
+        run: ls -lh ucf101_stride4x4x4 ucf101_uncond_gpt
+
+      - name: Upload artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: videogpt-weights
+          path: |
+            ucf101_stride4x4x4
+            ucf101_uncond_gpt
+          retention-days: 7
