@@ -8,13 +8,13 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Install gdown
-        run: pip install gdown
+        run: pip install -U gdown
 
       - name: Download VQ-VAE (ucf101_stride4x4x4)
-        run: gdown --id 1uuB_8WzHP_bbBmfuaIV7PK_Itl3DyHY5 -O ucf101_stride4x4x4
+        run: gdown "1uuB_8WzHP_bbBmfuaIV7PK_Itl3DyHY5" -O ucf101_stride4x4x4
 
       - name: Download GPT (ucf101_uncond_gpt)
-        run: gdown --id 1QkF_Sb2XVRgSbFT_SxQ6aZUeDFoliPQq -O ucf101_uncond_gpt
+        run: gdown "1QkF_Sb2XVRgSbFT_SxQ6aZUeDFoliPQq" -O ucf101_uncond_gpt
 
       - name: Check file sizes
         run: ls -lh ucf101_stride4x4x4 ucf101_uncond_gpt
